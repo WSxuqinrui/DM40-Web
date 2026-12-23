@@ -1,8 +1,8 @@
-# DM40 LAN · Windows 蓝牙采集与局域网监控
+# DM40 Web · Windows 蓝牙采集与局域网监控
 
 由一台 Windows 电脑通过低功耗蓝牙连接 DM40，电脑、手机和平板用浏览器查看同一组读数和波形。手机无需支持 Web Bluetooth。服务和界面源码均在本仓库内。
 
-[下载 Windows x64 便携包](https://github.com/WSxuqinrui/DM40-LAN/releases/latest/download/DM40-LAN-win-x64.zip) · [查看版本](https://github.com/WSxuqinrui/DM40-LAN/releases) · [手机界面](docs/mobile.png) · [无需服务的纯网页版](https://github.com/WSxuqinrui/DM40-Direct)
+[下载 Windows x64 便携包](https://github.com/WSxuqinrui/DM40-Web/releases/latest/download/DM40-LAN-win-x64.zip) · [查看版本](https://github.com/WSxuqinrui/DM40-Web/releases) · [手机界面](docs/mobile.png) · [无需服务的纯网页版](https://github.com/WSxuqinrui/DM40-Standalone)
 
 ![DM40 LAN 示例回放](docs/desktop.png)
 
