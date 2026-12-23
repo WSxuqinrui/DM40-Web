@@ -6,6 +6,8 @@
 
 ![DM40 LAN 示例回放](docs/desktop.png)
 
+也可下载[精简包](https://github.com/WSxuqinrui/DM40-Web/releases/latest/download/DM40-LAN-framework-x64.zip)，需预装 Windows x64 版 ASP.NET Core Runtime 10。首次使用建议选上方自包含便携包。
+
 ## 运行与连接
 
 1. 在 Windows 10 2004 或更新版本、Windows 11 x64 电脑上完整解压便携包。双击 `Start-DM40.cmd`，保持控制台开启。便携包自带 .NET 运行时。GitHub 的 Source code ZIP 是源码，不是运行包。

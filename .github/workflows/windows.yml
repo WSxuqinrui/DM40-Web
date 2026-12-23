@@ -1,0 +1,66 @@
+name: Windows release packages
+on:
+  workflow_dispatch:
+    inputs:
+      draft_id:
+        description: Numeric ID of an existing draft release
+        required: true
+        type: string
+permissions:
+  contents: write
+jobs:
+  package:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Test synthetic frames and CSV round trips
+        run: dotnet run --project tests/MeterCheck.csproj -c Release
+      - name: Build and smoke test both packages
+        run: |
+          $ErrorActionPreference='Stop'
+          foreach($flavor in 'win','framework'){
+            $selfContained = ($flavor -eq 'win').ToString().ToLowerInvariant()
+            $dir = Join-Path $env:RUNNER_TEMP $flavor
+            dotnet publish src/Dm40.Web -c Release -r win-x64 --self-contained $selfContained -p:DebugType=None -p:DebugSymbols=false -o $dir
+            if($LASTEXITCODE){ throw 'Publish failed' }
+            $process=Start-Process -FilePath "$dir/DM40Web.exe" -ArgumentList '--port','18447' -WindowStyle Hidden -PassThru
+            try {
+              Start-Sleep -Seconds 4
+              if($process.HasExited){throw 'Service exited'}
+              $info=Invoke-RestMethod 'http://127.0.0.1:18447/api/info'
+              if(!$info.local){throw 'Unexpected service response'}
+              $page=Invoke-WebRequest 'http://127.0.0.1:18447/'
+              if(!$page.Content.Contains('scopePanel')){throw 'Missing scope panel'}
+            } finally {
+              if(!$process.HasExited){Stop-Process -InputObject $process}
+            }
+            [IO.Compression.ZipFile]::CreateFromDirectory($dir,"$pwd/DM40-LAN-$flavor-x64.zip")
+          }
+      - name: Attach verified packages to draft
+        env:
+          DRAFT_ID: ${{ inputs.draft_id }}
+          TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference='Stop'
+          if($env:DRAFT_ID -notmatch '^[0-9]+$'){throw 'Invalid release ID'}
+          $headers=@{Authorization="Bearer $env:TOKEN"}
+          $path="repos/$env:GITHUB_REPOSITORY/releases/$env:DRAFT_ID"
+          $release=Invoke-RestMethod -Headers $headers -Uri "https://api.github.com/$path"
+          if(!$release.draft){throw 'Only draft releases may be updated'}
+          foreach($file in Get-ChildItem DM40-LAN-*-x64.zip){
+            $url="https://uploads.github.com/$path/assets?name=$($file.Name)"
+            $asset=Invoke-RestMethod -Method Post -Headers $headers -Uri $url -ContentType 'application/zip' -InFile $file.FullName
+            $hash=(Get-FileHash $file.FullName).Hash.ToLower()
+            if($asset.state -ne 'uploaded' -or $asset.digest -ne "sha256:$hash"){throw 'Asset verification failed'}
+            Write-Output "$($file.Name) $hash"
+          }
