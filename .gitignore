@@ -1,0 +1,12 @@
+bin/
+obj/
+node_modules/
+publish/
+.vs/
+*.user
+*.pdb
+.env*
+*.log
+*.zip
+*.db
+Recordings/

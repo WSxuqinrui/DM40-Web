@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101214"><title>DM40 Meter Studio</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="app.css">
+<script defer src="lucide.min.js"></script><script defer src="echarts.min.js"></script><script defer src="scope-data.js"></script><script defer src="instruments.js"></script><script defer src="app.js"></script>
+</head>
+<body>
+<header><div class="head wrap">
+<div class="brand"><b><i data-lucide="activity"></i></b>DM40 <span>Meter Studio</span></div>
+<nav><button class="on" id="monitor"><i data-lucide="chart-spline"></i>测量监控</button><button id="scopeTab"><i data-lucide="activity"></i>示波分析</button><button id="packets"><i data-lucide="square-terminal"></i>原始报文</button></nav>
+<div class="tools"><button id="phone" title="手机配对" hidden><i data-lucide="smartphone"></i><span>手机访问</span></button><button id="connect" class="accent"><i data-lucide="bluetooth"></i><span>连接设备</span></button></div>
+</div></header>
+<main class="wrap">
+<div class="bar" id="meterBar">
+<div class="row"><span id="signal" class="badge">连接中</span><span id="src"></span></div>
+<div class="row"><button id="import"><i data-lucide="folder-open"></i>打开 CSV</button><input id="file" type="file" accept=".csv,text/csv" hidden>
+<button id="sample" hidden><i data-lucide="file-chart-line"></i>示例</button>
+<button id="export"><i data-lucide="download"></i>导出 CSV</button><button id="record" hidden><i data-lucide="circle-dot"></i><span>录制</span></button><button id="save" title="下载最近一次录制" hidden><i data-lucide="file-down"></i></button></div></div>
+<div id="notice" role="status" hidden></div>
+<section id="instrument" aria-label="仪表控制">
+<div class="row"><h2><i data-lucide="sliders-horizontal"></i>仪表控制</h2><small id="controlStatus" role="status">等待仪表连接</small></div>
+<div class="row controls">
+<select id="targetMode" aria-label="目标档位" disabled><option value="">选择档位</option>
+<option value="vdc">直流电压</option><option value="vac">交流电压</option><option value="adc">直流电流</option><option value="aac">交流电流</option><option value="res">电阻</option><option value="cap">电容</option><option value="diode">二极管</option><option value="cont">通断</option><option value="hz">频率</option><option value="temp">温度</option></select>
+<button id="switchMode" disabled>切档</button>
+<button id="holdMode" disabled title="读数保持">HOLD</button>
+<button id="autoMode" disabled title="自动量程">AUTO</button>
+<button id="relative" disabled title="切换相对值测量，状态以仪表为准">REL</button>
+</div>
+</section>
+<section id="scopePanel" hidden>
+<div class="bar">
+<div class="row"><span id="scopeKind" class="chip">离线示例</span><span id="scopeName"></span></div>
+<div class="row">
+<button id="scopeOpen"><i data-lucide="folder-open"></i>示波 CSV</button>
+<input type="file" id="oscFile" accept=".csv,.txt,text/csv" hidden>
+<button id="scopeSettings" title="列映射与单位"><i data-lucide="settings-2"></i>列与单位</button>
+<button id="scopeDemo" title="载入模拟波形"><i data-lucide="chart-spline"></i>示例</button>
+</div></div>
+<div id="scopeMsg" class="warn" role="alert" hidden></div>
+<form id="columnForm" hidden>
+<label>时间列<select id="timeCol"><option value="">自动</option><option value="-1">按间隔</option></select></label>
+<label>时间单位<select id="timeScale"><option value="auto">自动</option><option>s</option><option>ms</option><option value="us">μs</option><option>ns</option></select></label>
+<label>采样间隔 (μs)<input id="stepUs" type="number" step="any" min="0" placeholder="按间隔时填写"></label>
+<label>电压列<select id="voltCol"><option value="">自动</option></select></label>
+<label>电压单位<select id="voltScale"><option value="auto">自动</option><option>V</option><option>mV</option><option value="uV">μV</option></select></label>
+<button class="accent">应用</button>
+<div id="scopePreview"></div>
+</form>
+<article class="scope">
+<div class="title"><h2><i data-lucide="activity"></i>示波分析</h2>
+<div class="row"><button id="timeView" class="selected">时域</button><button id="fftView">频谱</button><button id="scopeReset" title="重置缩放"><i data-lucide="scan"></i></button></div></div>
+<div id="scopeMeta" class="muted"></div>
+<div id="scopePlot"></div>
+<div id="scopeCursors">
+<label>A<input type="range" id="cursorA" min="0" value="0"></label>
+<label>B<input type="range" id="cursorB" min="0" value="1"></label>
+<output id="cursorDiff"></output>
+</div>
+<div id="scopeStats"></div>
+</article>
+</section>
+<div class="grid" id="dashboard">
+<article class="meter">
+<div class="title"><h2><i data-lucide="gauge"></i>仪表读数</h2><span id="battery"></span></div>
+<div class="display"><div class="row"><b id="mode">等待测量</b><span class="chip" id="kind"></span><span id="range"></span></div>
+<div class="digits"><strong id="value">----</strong><b id="unit"></b></div>
+<div class="row muted" id="secondary"></div>
+</div>
+<div class="title"><h2>测量统计</h2><button id="clear" title="清空当前实时数据" hidden><i data-lucide="rotate-ccw"></i>清零</button><small id="count"></small></div>
+<div class="stats">
+<div><label><i data-lucide="arrow-up-right"></i>最大值</label><b id="max">—</b></div>
+<div><label><i data-lucide="arrow-down-right"></i>最小值</label><b id="min">—</b></div>
+<div><label><i data-lucide="equal"></i>平均值</label><b id="mean">—</b></div>
+<div><label><i data-lucide="move-vertical"></i>峰峰值</label><b id="delta">—</b></div>
+</div>
+</article>
+<article class="wave"><div class="title"><h2><i data-lucide="audio-waveform"></i>测量波形</h2>
+<div class="row"><select id="span" aria-label="波形窗口"><option value="0">全部缓存</option><option value="30">30 秒</option><option value="60">1 分钟</option><option value="300">5 分钟</option><option value="600">10 分钟</option></select>
+<button id="home" title="重置波形缩放"><i data-lucide="scan"></i></button><button id="expand" title="展开波形"><i data-lucide="maximize-2"></i></button></div></div>
+<div id="chart"></div>
+<div class="playback" id="playbar"><button id="play" class="round" title="回放"><i data-lucide="play"></i></button><span id="elapsed"></span><input id="seek" type="range" aria-label="回放进度" min="0" max="1000" step="1" value="0"><span id="duration"></span><select id="speed" aria-label="倍速"><option value=".5">0.5×</option><option selected value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="10">10×</option></select></div>
+<div id="livebar" class="title" hidden><span id="liveinfo"></span><button id="freeze">暂停波形</button></div>
+</article>
+<article class="log"><div class="title"><h2><i data-lucide="list"></i>测量记录</h2><small id="recent"></small></div>
+<div class="scroll"><table><thead><tr><th>时间</th><th>档位</th><th>读数</th><th>量程</th><th>状态</th></tr></thead><tbody id="lines"></tbody></table></div></article>
+<article class="alarm"><div class="title"><h2><i data-lucide="bell"></i>阈值报警</h2><input type="checkbox" role="switch" aria-label="启用阈值报警" id="enabled"></div>
+<div id="bounds"><label>下限 <span></span><input type="number" step="any" placeholder="未设置" id="low"></label><label>上限 <span></span><input type="number" step="any" placeholder="未设置" id="high"></label></div>
+<div class="title"><label class="row"><input type="checkbox" id="sound">声音提醒</label><small id="alarms"></small></div>
+<div id="alarmLog"></div>
+</article>
+</div>
+<article id="raw" hidden><div class="title"><h2>蓝牙接收报文</h2><small id="packetInfo"></small></div><div class="row"><input placeholder="搜索 HEX" id="filter"><button id="stoplog">暂停</button></div><div id="rawList"></div></article>
+<footer><span id="sync">正在连接服务</span><span id="clock"></span></footer>
+</main>
+<dialog id="modal"><div class="title"><h2 id="dialogTitle"></h2><button id="close" title="关闭"><i data-lucide="x"></i></button></div>
+<div id="devices"><div id="btStatus"></div><div id="list"></div><button id="scan" class="accent"></button></div>
+<div id="link"><img id="qr" alt="手机配对二维码"><div id="url"></div><b id="pin"></b><small>同一可信局域网内扫码，或打开上方地址输入配对码。已配对设备共享控制权限。</small></div>
+<form id="login"><p>请输入电脑端「手机访问」显示的配对码</p><input id="code" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" required placeholder="8 位配对码"><button class="accent">配对</button><p id="pairError"></p></form>
+</dialog>
+<div id="toast" role="alert" hidden></div>
+</body></html>
