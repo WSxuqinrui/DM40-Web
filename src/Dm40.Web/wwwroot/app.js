@@ -50,6 +50,7 @@ async function start(){
  if(location.hash)history.replaceState(null,'',location.pathname);
  local=(await info.json()).local;
  visible('phone',local);
+ if(tab==='openProtocol')window.openDmPage(true,local);
  ws=new WebSocket('ws://'+location.host+'/api/feed');
  ws.onmessage=e=>{
   lastUpdate=Date.now();online=true;
@@ -112,13 +113,17 @@ $('span').onchange=()=>plot(true);
 $('home').onclick=()=>plot(true);
 $('expand').onclick=()=>{document.querySelector('.wave').classList.toggle('full');chart.resize()};
 document.onkeydown=e=>{if(e.key==='Escape')document.querySelector('.wave').classList.remove('full')};
-for(const id of ['monitor','scopeTab','packets'])$(id).onclick=()=>{
+for(const id of ['monitor','scopeTab','packets','openProtocol'])$(id).onclick=()=>{
  tab=id;
  visible('instrument',id==='monitor');visible('scopePanel',id==='scopeTab');
- visible('meterBar',id!=='scopeTab');
+ const isOpen=id==='openProtocol';
+ visible('meterBar',id!=='scopeTab'&&!isOpen);
+ visible('connect',!isOpen);
+ visible('openTab',isOpen);
+ window.openDmPage(isOpen,local);
  if(id==='scopeTab')openScope();
  visible('dashboard',id==='monitor');visible('raw',id==='packets');
- for(const n of ['monitor','scopeTab','packets'])$(n).classList.toggle('on',n===id);
+ for(const n of ['monitor','scopeTab','packets','openProtocol'])$(n).classList.toggle('on',n===id);
  if(id==='monitor'){chart.resize();plot(true)}else if(id==='packets')raw();
 };
 $('filter').oninput=raw;

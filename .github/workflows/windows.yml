@@ -25,6 +25,8 @@ jobs:
           dotnet-version: '10.0.x'
       - name: Test synthetic frames and CSV round trips
         run: dotnet run --project tests/MeterCheck.csproj -c Release
+      - name: Test OpenDM40 SCPI and session guards
+        run: dotnet run --project scpi-tests/ScpiCheck.csproj -c Release
       - name: Build and smoke test both packages
         run: |
           $ErrorActionPreference='Stop'
@@ -40,6 +42,8 @@ jobs:
               $info=Invoke-RestMethod 'http://127.0.0.1:18447/api/info'
               if(!$info.local){throw 'Unexpected service response'}
               $page=Invoke-WebRequest 'http://127.0.0.1:18447/'
+              $scpi=Invoke-RestMethod 'http://127.0.0.1:18447/api/opendm/state'
+              if($scpi.connected -ne $false -or !$page.Content.Contains('openTab')){throw 'Unexpected OpenDM40 startup'}
               if(!$page.Content.Contains('scopePanel')){throw 'Missing scope panel'}
             } finally {
               if(!$process.HasExited){Stop-Process -InputObject $process}

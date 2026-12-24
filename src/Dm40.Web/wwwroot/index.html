@@ -2,17 +2,18 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#101214"><title>DM40 Meter Studio</title>
-<link rel="icon" href="data:,"><link rel="stylesheet" href="app.css">
-<script defer src="lucide.min.js"></script><script defer src="echarts.min.js"></script><script defer src="scope-data.js"></script><script defer src="instruments.js"></script><script defer src="app.js"></script>
+<meta name="theme-color" content="#101214"><title>DM40 Web 1.2.0</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="app.css"><link rel="stylesheet" href="opendm.css">
+<script defer src="lucide.min.js"></script><script defer src="echarts.min.js"></script><script defer src="scope-data.js"></script><script defer src="instruments.js"></script><script defer src="opendm.js"></script><script defer src="app.js"></script>
 </head>
 <body>
 <header><div class="head wrap">
 <div class="brand"><b><i data-lucide="activity"></i></b>DM40 <span>Meter Studio</span></div>
-<nav><button class="on" id="monitor"><i data-lucide="chart-spline"></i>测量监控</button><button id="scopeTab"><i data-lucide="activity"></i>示波分析</button><button id="packets"><i data-lucide="square-terminal"></i>原始报文</button></nav>
+<nav><button class="on" id="monitor"><i data-lucide="chart-spline"></i>测量监控</button><button id="scopeTab"><i data-lucide="activity"></i>示波分析</button><button id="packets"><i data-lucide="square-terminal"></i>原始报文</button><button id="openProtocol"><i data-lucide="cable"></i>OpenDM40</button></nav>
 <div class="tools"><button id="phone" title="手机配对" hidden><i data-lucide="smartphone"></i><span>手机访问</span></button><button id="connect" class="accent"><i data-lucide="bluetooth"></i><span>连接设备</span></button></div>
 </div></header>
 <main class="wrap">
+<section id="openTab" aria-label="OpenDM40 SCPI" hidden></section>
 <div class="bar" id="meterBar">
 <div class="row"><span id="signal" class="badge">连接中</span><span id="src"></span></div>
 <div class="row"><button id="import"><i data-lucide="folder-open"></i>打开 CSV</button><input id="file" type="file" accept=".csv,text/csv" hidden>

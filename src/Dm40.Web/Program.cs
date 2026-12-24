@@ -30,6 +30,7 @@ builder.WebHost.ConfigureKestrel(k => {
 var app = builder.Build();
 using var bridge = new MeterBridge();
 using var meter = new MonitorSession(bridge);
+using var open = new OpenSession(OpenTransport.Open, () => bridge.Snapshot.State != "disconnected");
 string secret = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
 string pin = RandomNumberGenerator.GetInt32(10000000,100000000).ToString();
 string phone = lan == null ? null : $"http://{lan.Address}:{port}/";
@@ -86,7 +87,14 @@ app.MapGet("/api/local/link",()=>{
     using var png = new PngByteQRCode(code);
     return Results.Json(new {url=phone,pin,qr="data:image/png;base64,"+Convert.ToBase64String(png.GetGraphic(8))});
 });
-app.MapPost("/api/action",(Command cmd)=>{ meter.Execute(cmd);return Results.Ok(); });
+app.MapGet("/api/opendm/state", () => open.State);
+app.MapGet("/api/local/opendm/resources", () => new { resources = OpenTransport.List() });
+app.MapPost("/api/local/opendm", (OpenRequest cmd) => open.Execute(cmd));
+app.MapPost("/api/action", (Command cmd) => {
+    if (cmd.Action is "scan" or "connect" or "control") open.ExecuteStock(() => meter.Execute(cmd));
+    else meter.Execute(cmd);
+    return Results.Ok();
+});
 app.MapPost("/api/upload",async (HttpRequest req)=>{
     using var reader=new StreamReader(req.Body);
     meter.Load(await reader.ReadToEndAsync(req.HttpContext.RequestAborted),false);
