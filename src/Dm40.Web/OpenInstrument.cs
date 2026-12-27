@@ -99,11 +99,15 @@ internal sealed class OpenInstrument
         var s = new GeneratorSettings(link.Query("SOUR:FUNC?").Trim(), Number(link.Query("SOUR:FREQ?")),
             Number(link.Query("SOUR:VOLT?")), Number(link.Query("SOUR:VOLT:OFFS?")),
             Number(link.Query("SOUR:FUNC:SQU:DCYC?")));
-        if (!InRange(s)) throw new InvalidDataException("发生器回读超出范围。");
+        // The two independent NR3 replies can round in opposite directions.
+        if (!InRange(s) || s.Offset < s.Amplitude / 2 - 1e-6 || s.Offset > 3 - s.Amplitude / 2 + 1e-6)
+            throw new InvalidDataException("发生器回读超出范围。");
         return s;
     }
 
-    public bool ReadOutput() => link.Query("OUTP?").Trim() switch
+    public bool ReadOutput() => ParseOutput(link.Query("OUTP?"));
+
+    private static bool ParseOutput(string reply) => reply.Trim() switch
     {
         "1" => true,
         "0" => false,
@@ -115,7 +119,7 @@ internal sealed class OpenInstrument
         s.Frequency >= 1 && s.Frequency <= (s.Shape == "SQU" ? 10_000_000 : 50_000) &&
         s.Amplitude is >= 0 and <= 3 && s.Offset is >= 0 and <= 3 && s.Duty is >= 0 and <= 100;
 
-    public void Configure(GeneratorSettings settings)
+    public GeneratorSettings Configure(GeneratorSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
         var s = settings with { Shape = settings.Shape?.ToUpperInvariant() };
@@ -132,6 +136,7 @@ internal sealed class OpenInstrument
         if (ReadOutput() || actual.Shape != s.Shape || Math.Abs(actual.Amplitude - s.Amplitude) > 1e-6 ||
             Math.Abs(actual.Offset - s.Offset) > 1e-6 || !TimingMatches(s, actual))
             throw new InvalidDataException("发生器配置回读不符，请重新读取参数和输出状态。");
+        return actual;
     }
 
     private static bool TimingMatches(GeneratorSettings s, GeneratorSettings actual)
@@ -158,13 +163,15 @@ internal sealed class OpenInstrument
         if (ReadOutput() != enabled) throw new InvalidDataException("发生器输出状态回读不符。");
     }
 
-    public string Query(string command)
+    public string Query(string command) => QueryResult(command).Reply;
+
+    public (string Reply, bool? Output) QueryResult(string command)
     {
         ArgumentNullException.ThrowIfNull(command);
         string key = command.Trim(' ').ToUpperInvariant();
         if (key.StartsWith(':')) key = key[1..];
         // MEAS? can change function; SYST:ERR? consumes the error queue. Never pass arbitrary headers through.
-        return key switch
+        string reply = key switch
         {
             "*IDN?" or "SYST:MOD?" or "SYST:TEMP?" or "SYST:ERR:COUN?" or "SYST:RAIL:STAT?" or
             "UNIT:TEMP?" or "CONF?" or "FUNC?" or "FETC?" or "READ?" or "FETC:POW:ALL?" or "POW:COUP?" or
@@ -174,5 +181,6 @@ internal sealed class OpenInstrument
             "SCOP:MEAS:VPP?" or "SCOP:MEAS:VRMS?" or "SCOP:MEAS:FREQ?" => link.Query(key),
             _ => throw new ArgumentException("仅允许白名单内的单条只读 SCPI 查询。", nameof(command))
         };
+        return (reply, key == "OUTP?" ? ParseOutput(reply) : null);
     }
 }

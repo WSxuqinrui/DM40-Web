@@ -290,6 +290,12 @@ public sealed class MeterBridge : IDisposable
             {
                 _lastReading = Environment.TickCount64;
                 _lastKind = measurement.Kind;
+                // A physical mode change while waiting behind a read invalidates the confirmation.
+                if (_pending is { } queued && queued.Kind != _lastKind && source.TryCancelQueuedCommand())
+                {
+                    _pending = null;
+                    Publish(_snapshot with { Control = new(false, "档位已变化，控制命令未发送。") });
+                }
                 if (afterWrite && pending == _pending) CheckControl(measurement);
                 if (_snapshot.State == "connecting")
                     Publish(_snapshot with { State = "connected" });

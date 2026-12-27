@@ -1,6 +1,6 @@
 'use strict';
 const $=id=>document.getElementById(id);
-const text=(id,s)=>$(id).textContent=s;
+const text=(id,s)=>{const el=$(id);if(el.textContent!==s)el.textContent=s};
 const visible=(id,on)=>$(id).hidden=!on;
 const names={VDC:'直流电压',VAC:'交流电压','VDC+AC':'交直流电压',ADC:'直流电流',AAC:'交流电流','ADC+AC':'交直流电流',RES:'电阻',RES_ONLINE:'在线电阻',CAP:'电容',CONT:'通断',DIODE:'二极管',FREQ:'频率',TEMP:'温度'};
 const colors={trace:'#51e3bb',muted:'#95a0a6',grid:'#31373a',red:'#ff826c'};
@@ -165,27 +165,35 @@ for(const id of ['low','high','enabled'])$(id).onchange=()=>{
 function receive(data){
  const old=s;s=data;
  if(s.reset){
-  points=[];frames=[];previous='';alarmEvents=[];freeze=false;paused=false;
+  points=s.samples.slice(-6000);frames=[];previous='';alarmEvents=[];freeze=false;paused=false;
   text('freeze','暂停波形');text('stoplog','暂停');
  }
  const tail=s.samples.at(-1);
- if(tail){
-  const key=tail.mode+'|'+tail.unit;
+ let switched=false;
+ // One WebSocket message may contain several mode transitions. On seek, only
+ // the final sample represents a new reading, the rest is retained history.
+ for(const p of s.reset?s.samples.slice(-1):s.samples){
+  const key=p.mode+'|'+p.unit;
   if(lastMode&&key!==lastMode){
+   switched=true;previous='';alarmEvents=[];
    $('enabled').checked=false;$('low').value='';$('high').value='';
-   toast('已切换到'+(names[tail.mode]||tail.mode)+'，阈值已复位');
   }
   lastMode=key;
+  if(!s.reset)points.push(p);
+  testAlarm(p);
  }
- points.push(...s.samples);
+ if(switched&&!s.reset){
+  freeze=false;text('freeze','暂停波形');
+  toast('已切换到'+(names[tail.mode]||tail.mode)+'，阈值已复位');
+ }
  if(points.length>6000)points.splice(0,points.length-6000);
  frames.push(...s.frames);frames=frames.slice(-250);
- if(!s.reset){for(const p of s.samples)testAlarm(p)}else if(tail)testAlarm(tail);
- if(!s.reset&&old?.bridge.state==='connecting'&&s.bridge.state==='connected'&&!$('devices').hidden)$('modal').close();
- render();if(s.reset||s.samples.length)plot(s.reset);
+ // The first measurement resets history, and a fast connection can skip "connecting".
+ if(old?.bridge.state!=='connected'&&s.bridge.state==='connected'&&$('modal').open&&!$('devices').hidden)$('modal').close();
+ render(s.reset||!!tail);if(s.reset||tail)plot(s.reset||switched);
  if(tab==='packets')raw();
 }
-function render(){
+function render(refreshReadings=true){
  if(!s)return;
  const b=s.bridge,connected=b.state==='connected',live=s.source==='live',p=points.at(-1),unit=p?.unit||'',stats=s.stats;
  const label={connected:b.device||'已连接',disconnected:'连接设备',connecting:'连接中',scanning:'扫描中'};
@@ -200,7 +208,7 @@ function render(){
  $('import').disabled=b.state!=='disconnected';$('export').disabled=!points.length;
  $('record').classList.toggle('busy',s.recording);$('record').querySelector('span').textContent=s.recording?'停止录制':'录制';
  visible('clear',live);
- text('liveinfo',s.recording?'正在录制 · '+points.length+' 点':connected?'蓝牙采集 · '+points.length+' 点':'保留最后读数');
+ text('liveinfo',s.recording?'正在录制 · '+s.recordedCount+' 点':connected?'蓝牙采集 · '+s.total+' 点':'保留最后读数');
  if(!live){
   if($('play').dataset.playing!==String(s.playing)){
    $('play').dataset.playing=s.playing;$('play').title=s.playing?'暂停':'播放';
@@ -214,7 +222,9 @@ function render(){
  updateControl(online);
  const d=s.deviceInfo;
  text('battery',d?('电量 '+d.batteryLevel+'/5'+(d.charging?' · 充电中':'')):'');
- $('secondary').replaceChildren(row(d?[d.hold?'HOLD':'',d.locked?'LOCK':'',d.secondaryText+d.secondaryUnit,d.thirdText+d.thirdUnit].filter(Boolean).join(' '):'CSV'),row(p?clock(p.time,true):'--:--:--'));
+ $('secondary').replaceChildren(row(d?[d.hold?'HOLD':'',d.locked?'LOCK':'',d.secondaryText+d.secondaryUnit,d.thirdText+d.thirdUnit].filter(Boolean).join(' '):live?'BLE':'CSV'),row(p?clock(p.time,true):'--:--:--'));
+ // A heartbeat or playhead update has no new rows to render.
+ if(!refreshReadings)return;
  text('count',stats.count+' 个样本');
  for(const k of ['max','min','mean','delta']){
   const v=stats.count?fmt(k==='delta'?stats.max-stats.min:stats[k]):'—';
@@ -254,7 +264,7 @@ function plot(reset=false){
  chart.setOption({
   animation:false,grid:{top:25,left:6,right:22,bottom:9,containLabel:true},
   tooltip:{trigger:'axis',confine:true,renderMode:'richText',backgroundColor:'#252c2f',borderColor:colors.grid,textStyle:{color:'#fff'},formatter:a=>a.length?clock(a[0].value[0],true)+'\n'+fmt(a[0].value[1])+' '+unit:''},
-  dataZoom:[{type:'inside',filterMode:'none',zoomOnMouseWheel:true,moveOnMouseMove:true}],
+  dataZoom:[{type:'inside',filterMode:'filter',zoomOnMouseWheel:true,moveOnMouseMove:true}],
   xAxis:{...axis,type:'time',splitNumber:$('chart').clientWidth>500?6:3,axisLabel:{...axis.axisLabel,formatter:t=>clock(t),margin:14}},
   yAxis:{...axis,type:'value',min:lo-pad,max:hi+pad,splitNumber:5,axisLabel:{...axis.axisLabel,formatter:n=>Number(n.toPrecision(7)).toString(),margin:12}},
   series:[{type:'line',showSymbol:values.length===1,symbol:'circle',symbolSize:6,clip:true,sampling:'lttb',data:values,

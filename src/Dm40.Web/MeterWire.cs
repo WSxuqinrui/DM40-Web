@@ -61,7 +61,8 @@ public static class MeterWire
 
     public static double Factor(string unit) => unit switch
     {
-        "uA" or "uF" => 1e6,
+        "uA" or "µA" or "μA" or "uF" or "µF" or "μF" => 1e6,
+        "%" => 100,
         "mV" or "mA" or "mF" => 1e3,
         "nF" => 1e9,
         "kΩ" or "kHz" => 1e-3,

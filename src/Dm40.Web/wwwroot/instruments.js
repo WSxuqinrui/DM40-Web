@@ -57,9 +57,18 @@ let openScope;
       label:{formatter:k?'B':'A',position:'insideEndTop',rotate:0,fontWeight:'bold'}
     }))};
   }
+  // A flat typed series avoids allocating and cloning up to 500,000 point arrays.
+  function timeSeries(){
+    const values=new Float64Array(data.time.length*2);
+    for(let i=0;i<data.time.length;i++){
+      values[2*i]=data.time[i];
+      values[2*i+1]=data.volts[i];
+    }
+    return values;
+  }
   function draw(){
     const n=data.time.length;
-    const values=isFFT?fft:data.time.map((t,i)=>[t,data.volts[i]]);
+    const values=isFFT?fft:timeSeries();
     const tone=isFFT?'#51e3bb':'#ffd14a';
     const xfmt=isFFT?hz:timeFmt;
     const axis={type:'value',scale:true,axisLine:{show:false},axisTick:{show:false},
@@ -69,16 +78,17 @@ let openScope;
     $('fftView').classList.toggle('selected',isFFT);
     visible('scopeCursors',!isFFT);
     text('scopeMeta',n+' 点 · '+(data.uniform?hz(1/data.dt)+' 采样':'非等间隔')+' · '+timeFmt(data.time[n-1]-data.time[0])+
-      (isFFT?' · Hann 窗 · 峰值谱':''));
+      (isFFT?' · FFT 前 '+(fft.length-1)*2+' 点 · Δf '+hz(fft[1][0])+' · Hann 窗 · 峰值谱':''));
     graph.setOption({
       animation:false,grid:{left:8,right:20,bottom:48,top:20,containLabel:true},
       tooltip:{trigger:'axis',confine:true,renderMode:'richText',backgroundColor:'#252c2f',borderColor:colors.grid,
         textStyle:{color:'#fff'},formatter:a=>a.length?xfmt(a[0].value[0])+'\n'+f(a[0].value[1],'V'):''},
       xAxis:{...axis,min:'dataMin',max:'dataMax',axisLabel:{...label,showMaxLabel:false,formatter:xfmt}},
       yAxis:{...axis,splitNumber:5,axisLabel:{...label,formatter:n=>f(n,'V')}},
-      dataZoom:[{type:'inside',filterMode:'none'},{type:'slider',bottom:5,height:20,borderColor:colors.grid,
+      // Filter before LTTB sampling so zooming in restores the original detail.
+      dataZoom:[{type:'inside',filterMode:'filter'},{type:'slider',filterMode:'filter',bottom:5,height:20,borderColor:colors.grid,
         textStyle:{color:colors.muted},fillerColor:'#51e3bb25',showDetail:false}],
-      series:[{type:'line',data:values,showSymbol:false,lineStyle:{width:1.6,color:tone},sampling:'lttb',
+      series:[{type:'line',dimensions:['x','voltage'],data:values,showSymbol:false,lineStyle:{width:1.6,color:tone},sampling:'lttb',
         itemStyle:{color:tone},markLine:isFFT?undefined:cursorLines()}]
     },true);
   }

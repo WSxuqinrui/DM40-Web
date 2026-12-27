@@ -6,5 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../src/Dm40.Web/MeterWire.cs;../src/Dm40.Web/LogEntry.cs" />
+    <Compile Include="../src/Dm40.Web/MonitorSession.cs" />
+    <None Include="../replay-test.csv" Link="sample.csv" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

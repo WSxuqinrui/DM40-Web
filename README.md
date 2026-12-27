@@ -1,4 +1,4 @@
-# DM40 Web v1.2.0 · 原厂 BLE 与 OpenDM40 SCPI
+# DM40 Web v1.2.1 · 原厂 BLE 与 OpenDM40 SCPI
 
 Windows 本地服务 + 浏览器界面。默认使用原厂低功耗蓝牙协议，也可在独立的 **OpenDM40** 页通过 USBTMC/VISA 或经典蓝牙 SPP 使用 SCPI。两种连接互斥，手机无需支持 Web Bluetooth。
 
@@ -30,7 +30,7 @@ Windows 本地服务 + 浏览器界面。默认使用原厂低功耗蓝牙协议
 - **手机打不开：** 检查是否为同一可信网络、是否启用访客隔离，核对专用网络防火墙是否允许此程序。多网卡可在发布目录运行 `DM40Web.exe --lan 192.168.1.100 --port 18440`，IP 换成电脑实际的私网 IPv4。
 - **端口被占用：** 检查是否已启动另一实例。需要单独测试时可运行 `DM40Web.exe --port 18441`，在本机打开对应端口。
 - **找不到仪表：** 检查 Windows 蓝牙适配器和仪表蓝牙，并断开其他客户端。手机访问只连接电脑，不需要直接与仪表配对。
-- **回放限制：** 导入文件最大 8 MiB、10 万行。导出使用最近 10 万点缓存中的有效数值，长时间采集建议提前开始录制。
+- **回放和导出**　导入文件最大 8 MiB、10 万行。回放时导出整个文件，保留辅助数值和报警字段，拖动进度不会截断导出。实时采集导出最近 10 万点缓存中的有效数值，长时间采集建议提前开始录制。
 
 ## 原厂协议与示波分析
 
@@ -77,7 +77,8 @@ Windows 本地服务 + 浏览器界面。默认使用原厂低功耗蓝牙协议
 - 波形和最大值、最小值、平均值、峰峰值按当前档位和单位统计。换档或换单位后重新统计，并清空旧阈值。过载显示 `OL`，不计入有效数值。
 - 在“阈值报警”填写上限或下限后开启开关，可选声音提醒。后台标签页、休眠和断线可能影响报警，不能代替硬件保护。
 - “原始报文”可查看和搜索最近 250 帧 HEX 数据。波形最多保留 6000 点，表格显示最近 100 条。
-- CSV 为 UTF-8，按时间升序。表头为 `Timestamp,Value,Unit,Mode,Range,Aux1,Aux2,Alarm`。时间格式 `yyyy-MM-dd HH:mm:ss.fff`。Value 为归一化数值，例如 1.2 kΩ 存为 `1200,kΩ`，不要再将数值除以 1000。见[示例文件](replay-test.csv)。
+- CSV 为 UTF-8，按时间升序。表头为 `Timestamp,Value,Unit,Mode,Range,Aux1,Aux2,Alarm`。时间格式 `yyyy-MM-dd HH:mm:ss.fff`。Value 为归一化数值，例如 1.2 kΩ 存为 `1200,kΩ`，回放时显示 1.2 kΩ。微安、微法的前缀支持 `u`、`µ` 和 `μ`。见[示例文件](replay-test.csv)。
+- 连接新仪表后，收到首个有效读数才会清空上次数据。录制计数统计已写入的有效数值，清零波形和统计不会中断录制。
 
 ## 从源码构建
 
@@ -91,6 +92,15 @@ dotnet publish src/Dm40.Web -c Release -r win-x64 --self-contained true -p:Debug
 ```
 
 仅本机测试时执行 `.\publish\DM40Web.exe --port 18441`。打开本机页面，确认服务在线、示例有 64 个样本，播放后暂停并导出 CSV。
+
+可选的示波和浏览器回归测试使用 Node.js 20+。浏览器测试会启动刚构建的 `publish/DM40Web.exe`，使用临时本机端口，模拟蓝牙界面状态，完成后关闭测试进程。
+
+```powershell
+node --test tests/dm40-scope.test.cjs
+npm install --no-save --package-lock=false playwright
+npx playwright install chromium
+node tests/web-browser.cjs
+```
 
 | 目录 | 职责 |
 | --- | --- |

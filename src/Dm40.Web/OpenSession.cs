@@ -79,15 +79,16 @@ internal sealed class OpenSession(Func<string, IScpiLink> open, Func<bool> bleAc
                 case "wave": next = state with { Wave = instrument.ReadWave() }; break;
                 case "query":
                     if (string.IsNullOrWhiteSpace(request.Command)) throw new ArgumentException("请输入查询指令。");
-                    next = state with { Reply = instrument.Query(request.Command) };
+                    var (reply, output) = instrument.QueryResult(request.Command);
+                    next = state with { Reply = reply, Output = output ?? state.Output };
                     break;
                 case "generator":
                     next = ReadGenerator();
                     break;
                 case "configure":
                     state = state with { Generator = null, Output = null, GeneratorAt = null };
-                    instrument.Configure(request.Settings);
-                    next = ReadGenerator();
+                    // Configure already verified these settings and OUTP? in one readback.
+                    next = state with { Generator = instrument.Configure(request.Settings), Output = false };
                     break;
                 case "on":
                     if (state.Output != false || state.Generator != request.Settings ||

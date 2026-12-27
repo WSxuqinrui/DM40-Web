@@ -4,7 +4,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>DM40Web</AssemblyName>
     <RootNamespace>Dm40.Web</RootNamespace>
-    <Version>1.2.0</Version>
+    <Version>1.2.1</Version>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="QRCoder" Version="1.6.0" />

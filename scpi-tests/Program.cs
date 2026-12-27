@@ -71,6 +71,15 @@ foreach (string bad in new[] { "OUTP ON", "*IDN?;OUTP ON", "READ?\r\n", "MEAS:VO
     Reject<ArgumentException>(() => instrument.Query(bad));
 
 var s = new GeneratorSettings("SIN", 1000, 1.5, 1.25, 50);
+var inconsistent = new Fake(id);
+foreach (string offset in new[] { "0.74", "2.26" })
+{
+    inconsistent.Values["SOUR:VOLT:OFFS?"] = offset;
+    Reject<InvalidDataException>(() => new OpenInstrument(inconsistent).ReadGenerator());
+}
+inconsistent.Values["SOUR:VOLT?"] = "2.222223";
+inconsistent.Values["SOUR:VOLT:OFFS?"] = "1.111111";
+Check(new OpenInstrument(inconsistent).ReadGenerator().Amplitude == 2.222223);
 foreach (var bad in new[] { s with { Shape = "SIN;OUTP ON" }, s with { Frequency = 0 }, s with { Frequency = 1.1 },
     s with { Frequency = 50001 }, s with { Shape = "SQU", Frequency = 10000001 }, s with { Frequency = double.NaN },
     s with { Amplitude = -1 }, s with { Amplitude = 3.01 }, s with { Offset = 0.74 }, s with { Offset = 2.26 },
@@ -121,6 +130,17 @@ using (var session = new OpenSession(_ => deviceLink, () => stockBusy))
     var read = session.Execute(new("generator", token));
     Check(sample.MeterAt != null && read.MeterAt == sample.MeterAt && read.WaveAt == null);
     Check(read.Generator == s && read.Output == false);
+    deviceLink.Trace.Clear();
+    deviceLink.Values["OUTP?"] = "1";
+    var query = session.Execute(new("query", token, Command: " :outp? "));
+    Check(query.Output == true && query.Reply == "1" && query.GeneratorAt == read.GeneratorAt);
+    Check(session.Execute(new("query", token, Command: "FETC?")).Output == true);
+    deviceLink.Values["OUTP?"] = "0";
+    Check(session.Execute(new("query", token, Command: "OUTP?")).Output == false);
+    Check(deviceLink.Trace.SequenceEqual(["OUTP?", "FETC?", "OUTP?"]));
+    deviceLink.Trace.Clear();
+    var configured = session.Execute(new("configure", token, Settings: s, Confirm: true));
+    Check(configured.Generator == s && configured.Output == false && deviceLink.Trace.Count == 8);
     var enable = new OpenRequest("on", token, Settings: s);
     Reject<ArgumentException>(() => session.Execute(enable));
     Reject<ArgumentException>(() => session.Execute(enable with { Action = "configure" }));

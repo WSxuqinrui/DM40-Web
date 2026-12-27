@@ -29,6 +29,7 @@ public sealed class BleMeterSource : IDisposable
     {
         public readonly byte[] Bytes = bytes;
         public readonly long Deadline = deadline;
+        public bool Submitted;
         public readonly TaskCompletionSource<bool> Result = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
@@ -307,6 +308,7 @@ public sealed class BleMeterSource : IDisposable
                         continue;
                     }
                     command = pending;
+                    command.Submitted = true;
                     write = Write(command.Bytes);
                 }
                 else if (link.ReadRequested || now >= nextRead)
@@ -362,6 +364,17 @@ public sealed class BleMeterSource : IDisposable
             catch (TimeoutException) { }
         }
         return await command.Result.Task.ConfigureAwait(false);
+    }
+
+    // Only an unsubmitted command can be reported to the UI as "not sent".
+    internal bool TryCancelQueuedCommand()
+    {
+        lock (_gate)
+        {
+            if (_current is not { Pending: { Submitted: false } queued } link) return false;
+            Finish(link, queued, false);
+            return true;
+        }
     }
 
     public void CancelCommand()

@@ -7,6 +7,15 @@
     const decimal = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
     const needInterval = "未找到明确的时间列，请指定时间列或填写正数采样间隔（微秒）。";
 
+    function separatorOf(line) {
+        let quoted = false;
+        for (const c of line) {
+            if (c === '"') quoted = !quoted;
+            else if (!quoted && (c === "," || c === ";" || c === "\t")) return c;
+        }
+        return ",";
+    }
+
     function fields(line, separator, row) {
         if (!line.includes('"')) return line.split(separator).map(s => s.trim());
         const result = [];
@@ -38,8 +47,9 @@
 
     function label(value) {
         const key = value.toLowerCase().replace(/[µμ]/g, "u").replace(/[\s()[\]（）:/_#.-]/g, "")
-            .replace(/毫秒|msec$/, "ms").replace(/微秒|usec$/, "us").replace(/纳秒|nsec$/, "ns")
-            .replace(/秒|seconds?$|sec$/, "s").replace(/毫伏/, "mv").replace(/微伏/, "uv").replace(/伏特?|volts?$/, "v");
+            .replace(/毫秒|(?:milli|m)sec(?:ond)?s?$/, "ms").replace(/微秒|(?:micro|u)sec(?:ond)?s?$/, "us")
+            .replace(/纳秒|(?:nano|n)sec(?:ond)?s?$/, "ns").replace(/秒|sec(?:ond)?s?$/, "s")
+            .replace(/毫伏特?|millivolts?$/, "mv").replace(/微伏特?|microvolts?$/, "uv").replace(/伏特?|volts?$/, "v");
         const time = key.match(/^(?:time|timestamp|t|x|时间戳?|采样时间|时刻|相对时间)?(ms|us|ns|s)?$/);
         const voltageKey = key.replace(/^((?:ch(?:annel)?|通道)\d+)(?:voltage|电压值?)/, "$1");
         const volt = voltageKey.match(/^(?:ch(?:annel)?\d*|通道\d*|电压值?\d*|voltage|y|幅值|幅度)?(mv|uv|v)?$/);
@@ -48,6 +58,7 @@
             timeUnit: time?.[1],
             volt: !!key && !!volt,
             voltUnit: volt?.[1]?.replace("v", "V"),
+            unitOnly: !key || /^(?:[mun]?s|[mu]?v)$/.test(key),
             first: /^(?:ch(?:annel)?|通道)0?1(?:[mu]?v)?$/.test(voltageKey),
             index: /^(?:index|idx|no|n|point|sample(?:index|number|no)?|序号|编号|索引|采样点|点号|(?:采样|样本)序号)$/.test(key)
         };
@@ -89,8 +100,13 @@
         if (voltageUnit !== "auto" && !Object.hasOwn(voltScale, voltageUnit)) throw Error("电压单位无效。");
 
         const time = [], volts = [];
-        let header = [], columns, separator, row = 0;
-        for (let line of csvText.split(/\r\n?|\n/)) {
+        // Avoid materializing up to half a million lines alongside both sample arrays.
+        const newline = /\r\n?|\n/g;
+        let header = [], columns, separator, row = 0, start = 0;
+        while (start < csvText.length) {
+            const end = newline.exec(csvText);
+            let line = csvText.slice(start, end?.index);
+            start = end ? newline.lastIndex : csvText.length;
             row++;
             if (!line.trim() || /^\s*\/\//.test(line)) continue;
             const comment = /^\s*#/.test(line);
@@ -98,7 +114,7 @@
                 if (columns || !/[,;\t]/.test(line)) continue;
                 line = line.replace(/^\s*#\s*/, "");
             }
-            const sep = separator ?? (line.includes("\t") ? "\t" : line.includes(";") ? ";" : ",");
+            const sep = separator ?? separatorOf(line);
             const cells = fields(line, sep, row);
             if (!columns) {
                 // Instrument settings can themselves contain channel labels and unit symbols.
@@ -109,7 +125,7 @@
                     const hasTime = labels.some(h => h.time || h.index);
                     const hasVoltage = labels.some(h => h.volt);
                     if (hasTime || hasVoltage) {
-                        if (header.length && cells.every(s => !s || /^[\s()[\]（）µμumnsv微毫纳秒伏]+$/i.test(s))) {
+                        if (header.length && labels.every(h => h.unitOnly)) {
                             header.forEach((h, i) => {
                                 h.timeUnit = labels[i]?.timeUnit ?? h.timeUnit;
                                 h.voltUnit = labels[i]?.voltUnit ?? h.voltUnit;
@@ -171,11 +187,13 @@
     }
 
     // Re-arm below the mean to avoid counting small ripples near a crossing.
-    function estimateFrequency(time, volts, mean, vpp) {
+    function estimateFrequency(time, volts, mean, min, vpp) {
+        // A narrow pulse can put the mean less than 2% of Vpp above the minimum.
+        const rearm = mean - Math.min(vpp * 0.02, (mean - min) / 2);
         let armed = false, first, last, crossings = 0;
         for (let i = 1; i < volts.length; i++) {
             const a = volts[i - 1], b = volts[i];
-            if (a < mean - vpp * 0.02) armed = true;
+            if (a < rearm) armed = true;
             if (!armed || a > mean || b <= mean) continue;
             const t = time[i - 1] + (time[i] - time[i - 1]) * ((mean - a) / (b - a));
             first ??= t;
@@ -202,7 +220,7 @@
         }
         const mean = (sum / volts.length) * scale;
         const rms = Math.sqrt(squares / volts.length) * scale;
-        const frequency = vpp ? estimateFrequency(time, volts, mean, vpp) : null;
+        const frequency = vpp ? estimateFrequency(time, volts, mean, min, vpp) : null;
         return { min, max, vpp, rms, mean, frequency };
     }
 
