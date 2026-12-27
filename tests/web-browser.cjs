@@ -38,6 +38,20 @@ async function run() {
     const wait = (id,v)=>page.waitForFunction(([id,v])=>document.getElementById(id).textContent===v,[id,v]);
     await wait('sync','服务在线');
     await wait('count','64 个样本');
+    await require('./appearance.cjs')(browser,url);
+    // A phone must be able to change language before entering the pairing code.
+    const phone=await browser.newPage({viewport:{width:320,height:720}});
+    await phone.route('**/api/info',route=>route.fulfill({status:401}));
+    await phone.goto(url);
+    await phone.fill('#code','1234');
+    await phone.click('#pairPreferences');
+    await phone.selectOption('#language','de');
+    await phone.click('#preferencesClose');
+    assert.equal(await phone.inputValue('#code'),'1234');
+    assert.equal(await phone.getAttribute('#code','placeholder'),'8-stelliger Code');
+    assert.equal(await phone.isVisible('#login'),true);
+    assert.equal(await page.getAttribute('html','lang'),'zh-CN');
+    await phone.close();
     await page.click('#play');
     await page.waitForFunction(()=>document.querySelector('#play').title==='暂停');
     await page.click('#play');

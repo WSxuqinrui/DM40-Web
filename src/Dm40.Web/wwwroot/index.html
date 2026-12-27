@@ -2,15 +2,17 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#101214"><title>DM40 Web 1.2.1</title>
-<link rel="icon" href="data:,"><link rel="stylesheet" href="app.css"><link rel="stylesheet" href="opendm.css">
+<meta name="theme-color" content="#101214"><title>DM40 Web 1.2.2</title>
+<script src="i18n.js"></script>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="app.css"><link rel="stylesheet" href="opendm.css"><link rel="stylesheet" href="appearance.css">
+<script defer src="i18n-ui.js"></script><script defer src="i18n-errors.js"></script><script defer src="i18n-scope.js"></script><script defer src="i18n-opendm.js"></script>
 <script defer src="lucide.min.js"></script><script defer src="echarts.min.js"></script><script defer src="scope-data.js"></script><script defer src="instruments.js"></script><script defer src="opendm.js"></script><script defer src="app.js"></script>
 </head>
 <body>
 <header><div class="head wrap">
 <div class="brand"><b><i data-lucide="activity"></i></b>DM40 <span>Meter Studio</span></div>
 <nav><button class="on" id="monitor"><i data-lucide="chart-spline"></i>测量监控</button><button id="scopeTab"><i data-lucide="activity"></i>示波分析</button><button id="packets"><i data-lucide="square-terminal"></i>原始报文</button><button id="openProtocol"><i data-lucide="cable"></i>OpenDM40</button></nav>
-<div class="tools"><button id="phone" title="手机配对" hidden><i data-lucide="smartphone"></i><span>手机访问</span></button><button id="connect" class="accent"><i data-lucide="bluetooth"></i><span>连接设备</span></button></div>
+<div class="tools"><button id="preferences" aria-haspopup="dialog" aria-controls="preferencesDialog" title="语言与主题" aria-label="语言与主题"><i data-lucide="languages"></i><b id="localeCode">中文</b><i data-lucide="palette"></i></button><button id="phone" title="手机配对" hidden><i data-lucide="smartphone"></i><span>手机访问</span></button><button id="connect" class="accent"><i data-lucide="bluetooth"></i><span>连接设备</span></button></div>
 </div></header>
 <main class="wrap">
 <section id="openTab" aria-label="OpenDM40 SCPI" hidden></section>
@@ -99,7 +101,25 @@
 <dialog id="modal"><div class="title"><h2 id="dialogTitle"></h2><button id="close" title="关闭"><i data-lucide="x"></i></button></div>
 <div id="devices"><div id="btStatus"></div><div id="list"></div><button id="scan" class="accent"></button></div>
 <div id="link"><img id="qr" alt="手机配对二维码"><div id="url"></div><b id="pin"></b><small>同一可信局域网内扫码，或打开上方地址输入配对码。已配对设备共享控制权限。</small></div>
-<form id="login"><p>请输入电脑端「手机访问」显示的配对码</p><input id="code" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" required placeholder="8 位配对码"><button class="accent">配对</button><p id="pairError"></p></form>
+<form id="login"><button type="button" id="pairPreferences"><i data-lucide="languages"></i>语言与主题</button><p>请输入电脑端「手机访问」显示的配对码</p><input id="code" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" required placeholder="8 位配对码"><button class="accent">配对</button><p id="pairError"></p></form>
+</dialog>
+<dialog id="preferencesDialog" aria-labelledby="preferencesHeading">
+<div class="title"><h2 id="preferencesHeading"><i data-lucide="sliders-horizontal"></i>语言与主题</h2>
+<button id="preferencesClose" aria-label="关闭" title="关闭"><i data-lucide="x"></i></button></div>
+<label class="languageRow" for="language"><span class="row"><i data-lucide="languages"></i>界面语言</span>
+<select id="language">
+<option value="zh-CN" lang="zh-CN">简体中文</option><option value="en" lang="en">English</option>
+<option value="ru" lang="ru">Русский</option><option value="ja" lang="ja">日本語</option><option value="de" lang="de">Deutsch</option>
+</select></label>
+<fieldset class="themes"><legend>界面主题</legend>
+<div class="themeGrid">
+<label><input type="radio" name="theme" value="dark"><span class="themeSample" data-theme="dark" aria-hidden="true"><svg viewBox="0 0 150 42" preserveAspectRatio="none"><path d="M0 28H20L32 19L44 29L60 29L73 7L86 36L96 18L114 24H150"/></svg></span><span>深色</span></label>
+<label><input type="radio" name="theme" value="light"><span class="themeSample" data-theme="light" aria-hidden="true"><svg viewBox="0 0 150 42" preserveAspectRatio="none"><path d="M0 28H20L32 19L44 29L60 29L73 7L86 36L96 18L114 24H150"/></svg></span><span>浅色</span></label>
+<label><input type="radio" name="theme" value="ocean"><span class="themeSample" data-theme="ocean" aria-hidden="true"><svg viewBox="0 0 150 42" preserveAspectRatio="none"><path d="M0 28H20L32 19L44 29L60 29L73 7L86 36L96 18L114 24H150"/></svg></span><span>深海蓝</span></label>
+<label><input type="radio" name="theme" value="contrast"><span class="themeSample" data-theme="contrast" aria-hidden="true"><svg viewBox="0 0 150 42" preserveAspectRatio="none"><path d="M0 28H20L32 19L44 29L60 29L73 7L86 36L96 18L114 24H150"/></svg></span><span>高对比度</span></label>
+<label><input type="radio" name="theme" value="system"><i data-lucide="monitor"></i><span>跟随系统</span></label>
+</div></fieldset>
+<small id="storageWarning" role="status" hidden>浏览器未允许保存设置，本次选择仅在当前页面有效。</small>
 </dialog>
 <div id="toast" role="alert" hidden></div>
 </body></html>

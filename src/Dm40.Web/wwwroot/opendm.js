@@ -89,6 +89,7 @@
     el('shape').onchange = controls;
     el('frequency').oninput = controls;
     el('resource').onchange = controls;
+    DM40I18n.bind(root);
     new ResizeObserver(() => { if (active && chart) chart.resize(); }).observe(el('plot'));
   }
 
@@ -97,9 +98,36 @@
   const endpoint = '/api/local/opendm';
   let analogDraft, backgroundCount = 0;
   const logicLevel = g => g.shape === 'SQU' && g.frequency > 50000;
-  const summary = g => `${shapes[g.shape]} (${g.shape}) · ${g.frequency} Hz · ` +
-    (logicLevel(g) ? '逻辑电平 0 至 3 V（3 Vpp，偏置 1.5 V）' : `${g.amplitude} Vpp · 偏置 ${g.offset} V`) +
-    (g.shape === 'SQU' ? ` · 占空比 ${g.duty}%` : '');
+  const summary = g => `${tr(shapes[g.shape])} (${g.shape}) · ${g.frequency} Hz · ` +
+    (logicLevel(g) ? tr('逻辑电平 0 至 3 V（3 Vpp，偏置 1.5 V）') : tr('{0} Vpp · 偏置 {1} V', g.amplitude, g.offset)) +
+    (g.shape === 'SQU' ? ' · ' + tr('占空比 {0}%', g.duty) : '');
+
+  // The service may prepend a connection warning or append the .NET argument name.
+  function errorText(source) {
+    const warning = '通信中断或响应异常，请核实仪表实际输出并重新连接。';
+    if (source.startsWith(warning))
+      return tr(warning) + ' ' + DM40I18n.message(source.slice(warning.length));
+    return DM40I18n.message(source.replace(/\s*[（(][^()（）]*(?:command|settings)[^()（）]*[)）]$/, ''));
+  }
+
+  function resourcePrompt() {
+    const select = el('resource');
+    if (select.length && !select.options[0].value)
+      select.options[0].text = tr(select.length > 1 ? '请选择仪表资源' : '未发现仪表资源');
+  }
+
+  let errors = [];
+  function showError(...messages) {
+    errors = messages.filter(Boolean);
+    el('error').textContent = errors.map(errorText).join(' ');
+  }
+
+  function limitText() {
+    const shape = el('shape').value;
+    const fixed = logicLevel({shape, frequency:el('frequency').valueAsNumber});
+    el('limit').textContent = tr(shape !== 'SQU' ? '频率上限 50 kHz' :
+      fixed ? '高频方波固定为 3 Vpp，偏置 1.5 V' : '方波最高 10 MHz，超过 50 kHz 固定为 0 至 3 V');
+  }
 
   function limits() {
     const shape = el('shape').value;
@@ -114,8 +142,7 @@
       [el('amplitude').value, el('offset').value] = analogDraft;
       analogDraft = null;
     }
-    el('limit').textContent = shape !== 'SQU' ? '频率上限 50 kHz' :
-      fixed ? '高频方波固定为 3 Vpp，偏置 1.5 V' : '方波最高 10 MHz，超过 50 kHz 固定为 0 至 3 V';
+    limitText();
   }
 
   function stopAuto() {
@@ -160,35 +187,51 @@
     }
     state = next;
     ready = true;
-    const { connected, identity, resource, meter, power, wave, generator, output, reply, updatedAt } = state;
-    el('status').textContent = connected ? '已连接' : '未连接';
-    el('status').classList.toggle('od-ok', connected);
-    el('device').textContent = [resource, identity].filter(Boolean).join(' · ');
-    el('time').textContent = updatedAt ? '更新于 ' + new Date(updatedAt).toLocaleString('zh-CN') : '';
-    const stamp = time => time ? new Date(time).toLocaleTimeString('zh-CN',{hour12:false}) : '';
-    el('meterAt').textContent = stamp(next.meterAt);
-    el('powerAt').textContent = stamp(next.powerAt);
-    el('meter').textContent = meter || '暂无读数';
-    el('power').textContent = power || '暂无读数';
-    el('reply').textContent = reply || '暂无应答';
-    el('output').textContent = output == null ? '输出未知' : output ? '输出已开启' : '输出已关闭';
-    el('output').classList.toggle('warn', output === true);
-    el('actual').textContent = generator ? stamp(next.generatorAt) + ' 回读：' + summary(generator) : '暂无回读参数';
+    const { generator } = state;
     if (resetForm || !generator) {
       analogDraft = null;
       el('shape').value = generator?.shape || 'SIN';
       for (const [key] of fields) el(key).value = generator?.[key] ?? '';
     }
-    draw(wave);
-    if (wave) el('meta').textContent += ' · ' + stamp(next.waveAt);
+    paint();
   }
+
+  // Keep the original readings and SCPI reply for future locale changes.
+  function paint() {
+    const { connected, identity, resource, meter, power, wave, generator, output, reply, updatedAt } = state;
+    const { locale } = DM40I18n;
+    const stamp = time => time ? new Date(time).toLocaleTimeString(locale,{hour12:false}) : '';
+    const reading = value => value ? value.replace(/^[\p{Script=Han}]+(?=  )|无有效读数/gu, s => tr(s)) : tr('暂无读数');
+    el('status').textContent = tr(!ready ? '状态未知' : connected ? '已连接' : '未连接');
+    el('status').classList.toggle('od-ok', ready && connected);
+    el('device').textContent = [resource, identity].filter(Boolean).join(' · ');
+    el('time').textContent = updatedAt ? tr('更新于 {0}', new Date(updatedAt).toLocaleString(locale)) : '';
+    el('meterAt').textContent = stamp(state.meterAt);
+    el('powerAt').textContent = stamp(state.powerAt);
+    el('meter').textContent = reading(meter);
+    el('power').textContent = reading(power);
+    el('reply').textContent = reply || tr('暂无应答');
+    el('output').textContent = tr(!ready || output == null ? '输出未知' : output ? '输出已开启' : '输出已关闭');
+    el('output').classList.toggle('warn', ready && output === true);
+    el('actual').textContent = generator ? stamp(state.generatorAt) + ' ' + tr('回读：{0}', summary(generator)) : tr('暂无回读参数');
+    draw(wave);
+    if (wave) el('meta').textContent += ' · ' + stamp(state.waveAt);
+  }
+
+  window.addEventListener('dm40-settings', () => {
+    if (!el('status')) return;
+    resourcePrompt();
+    showError(...errors);
+    limitText();
+    paint();
+  });
 
   function draw(wave) {
     const plot = el('plot');
     if (!wave?.volts.length) {
       chart?.dispose();
       chart = null;
-      plot.textContent = '暂无波形';
+      plot.textContent = tr('暂无波形');
       el('meta').textContent = '';
       return;
     }
@@ -199,23 +242,23 @@
     const {volts, origin, step} = wave;
     const span = step * volts.length;
     const [scale, unit] = span < 0.001 ? [1e6,'µs'] : span < 1 ? [1e3,'ms'] : [1,'s'];
-    const css = getComputedStyle(root);
-    const color = key => css.getPropertyValue('--' + key).trim();
+    const {muted, line, mint, card, fg, gold} = DM40I18n.colors;
     const axis = {
-      type:'value', nameTextStyle:{color:color('muted')},
-      axisLabel:{color:color('muted'), hideOverlap:true, formatter:v => String(+v.toPrecision(6))},
-      splitLine:{lineStyle:{color:color('line')}}, axisLine:{onZero:false}
+      type:'value', nameTextStyle:{color:muted},
+      axisLabel:{color:muted, hideOverlap:true, formatter:v => String(+v.toPrecision(6))},
+      splitLine:{lineStyle:{color:line}}, axisLine:{onZero:false,lineStyle:{color:muted}}
     };
     chart.setOption({
       animation:false, grid:{left:6,right:34,top:32,bottom:8,containLabel:true},
       tooltip:{trigger:'axis', confine:true, renderMode:'richText',
+        backgroundColor:card, borderColor:line, textStyle:{color:fg}, axisPointer:{lineStyle:{color:gold}},
         formatter:items => items.length ? `${+items[0].value[0].toPrecision(7)} ${unit}   ${items[0].value[1]} V` : ''},
       xAxis:{...axis,name:unit,min:'dataMin',max:'dataMax',splitNumber:plot.clientWidth < 480 ? 3 : 7},
       yAxis:{...axis,name:'V',scale:true,splitNumber:5},
-      series:[{type:'line',showSymbol:volts.length === 1,lineStyle:{width:1.6},color:color('mint'),
+      series:[{type:'line',showSymbol:volts.length === 1,lineStyle:{width:1.6},color:mint,
         data:volts.map((v,i) => [(origin + i * step) * scale, v])}]
     });
-    el('meta').textContent = `${volts.length} 点 · 点间隔 ${+(step * scale).toPrecision(6)} ${unit}`;
+    el('meta').textContent = tr('{0} 点 · 点间隔 {1} {2}', volts.length, +(step * scale).toPrecision(6), unit);
   }
 
   function download() {
@@ -235,9 +278,11 @@
       options.headers = {'X-DM40':'1','Content-Type':'application/json'};
       options.body = JSON.stringify(body);
     }
-    const response = await fetch(url, options);
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.error || '请求失败：' + response.status);
+    const response = await fetch(url, options).catch(() => {
+      throw new Error('无法连接 DM40 Web 服务，请检查服务和网络。');
+    });
+    const result = await response.json().catch(() => null);
+    if (!response.ok || !result) throw new Error(result?.error || '请求失败：' + response.status);
     return result;
   }
 
@@ -255,7 +300,7 @@
     clearTimeout(timer);
     busy = true;
     controls();
-    el('error').textContent = '';
+    showError();
     try {
       if (action === 'state' || action === 'resources') {
         if (action === 'state' || !ready) await sync();
@@ -264,14 +309,15 @@
           if (!valid()) return;
           const select = el('resource');
           const previous = select.value;
-          select.replaceChildren(new Option(resources.length ? '请选择仪表资源' : '未发现仪表资源', ''),
+          select.replaceChildren(new Option('', ''),
             ...resources.map(r => new Option(r, r)));
+          resourcePrompt();
           if (resources.includes(previous)) select.value = previous;
         }
         return;
       }
       if (action === 'disconnect' && state.output !== false &&
-          !confirm('断开连接不会关闭信号输出，确认继续？')) return;
+          !confirm(tr('断开连接不会关闭信号输出，确认继续？'))) return;
       const body = {action, session};
       if (action === 'connect') body.resource = el('resource').value;
       if (action === 'query') {
@@ -286,7 +332,7 @@
         if (g.shape !== 'SQU') g.duty = state.generator.duty;
         if (g.offset < g.amplitude / 2 || g.offset > 3 - g.amplitude / 2)
           throw new Error('偏置 ± 幅度的一半必须在 0 至 3 V 内。');
-        if (!confirm('确认写入发生器参数？\n' + summary(g))) return;
+        if (!confirm(tr('确认写入发生器参数？') + '\n' + summary(g))) return;
         body.settings = g;
         body.confirm = true;
       }
@@ -300,7 +346,8 @@
         if (state.session !== session || !state.connected || !state.generator || state.output !== false)
           throw new Error('未确认当前设备参数或输出已开启，未发送开启指令。');
         const settings = state.generator;
-        if (!confirm('已确认接线和负载允许以下信号，开启输出？\n' + state.resource + '\n设备回读：' + summary(settings))) return;
+        if (!confirm([tr('已确认接线和负载允许以下信号，开启输出？'), state.resource,
+          tr('设备回读：{0}', summary(settings))].join('\n'))) return;
         if (document.hidden || before !== backgroundCount) return;
         body.settings = settings;
         body.confirm = true;
@@ -311,16 +358,14 @@
     } catch (error) {
       if (!valid()) return;
       stopAuto();
-      el('error').textContent = error.message;
+      showError(error.message);
       try {
         await sync();
       } catch {
         if (!valid()) return;
         ready = false;
-        el('status').textContent = '状态未知';
-        el('status').classList.remove('od-ok');
-        el('output').textContent = '输出未知';
-        el('error').textContent += ' 状态同步失败，显示上次数据。';
+        paint();
+        showError(error.message, '状态同步失败，显示上次数据。');
       }
     } finally {
       busy = false;

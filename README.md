@@ -1,4 +1,4 @@
-# DM40 Web v1.2.1 · 原厂 BLE 与 OpenDM40 SCPI
+# DM40 Web v1.2.2 · 原厂 BLE 与 OpenDM40 SCPI
 
 Windows 本地服务 + 浏览器界面。默认使用原厂低功耗蓝牙协议，也可在独立的 **OpenDM40** 页通过 USBTMC/VISA 或经典蓝牙 SPP 使用 SCPI。两种连接互斥，手机无需支持 Web Bluetooth。
 
@@ -31,6 +31,17 @@ Windows 本地服务 + 浏览器界面。默认使用原厂低功耗蓝牙协议
 - **端口被占用：** 检查是否已启动另一实例。需要单独测试时可运行 `DM40Web.exe --port 18441`，在本机打开对应端口。
 - **找不到仪表：** 检查 Windows 蓝牙适配器和仪表蓝牙，并断开其他客户端。手机访问只连接电脑，不需要直接与仪表配对。
 - **回放和导出**　导入文件最大 8 MiB、10 万行。回放时导出整个文件，保留辅助数值和报警字段，拖动进度不会截断导出。实时采集导出最近 10 万点缓存中的有效数值，长时间采集建议提前开始录制。
+
+## 语言与主题
+
+点击右上角的语言与调色板图标，在设置面板中切换界面语言和主题。默认使用简体中文和深色。设置立即生效，无需刷新或断开仪表。
+
+- **语言**　简体中文、English、Русский、日本語、Deutsch。
+- **主题**　深色、浅色、深海蓝、高对比度。选择“跟随系统”后，页面根据系统外观自动切换深浅色。
+- **本地偏好**　设置保存在当前浏览器中。禁用本地存储时，选择仅在当前页面有效。电脑与手机可以使用不同的设置，手机在配对前也能选择语言。
+- **数据格式**　切换语言保留原始报文、SCPI 命令与应答，以及 CSV 表头、数值和单位格式。设备、浏览器或操作系统返回的原始错误可能保留原语言。
+
+![语言与主题设置](docs/appearance.png)
 
 ## 原厂协议与示波分析
 
@@ -96,7 +107,7 @@ dotnet publish src/Dm40.Web -c Release -r win-x64 --self-contained true -p:Debug
 可选的示波和浏览器回归测试使用 Node.js 20+。浏览器测试会启动刚构建的 `publish/DM40Web.exe`，使用临时本机端口，模拟蓝牙界面状态，完成后关闭测试进程。
 
 ```powershell
-node --test tests/dm40-scope.test.cjs
+node --test tests/dm40-scope.test.cjs tests/i18n.test.cjs
 npm install --no-save --package-lock=false playwright
 npx playwright install chromium
 node tests/web-browser.cjs
